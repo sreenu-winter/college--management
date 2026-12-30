@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>College Management System</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { background: #f1f5f9; margin: 0; padding: 20px; }
+  h1 { text-align: center; color: #0f172a; margin-bottom: 5px; }
+  .subtitle { text-align: center; color: #64748b; margin-bottom: 25px; }
+  .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab { padding: 10px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 500; }
+  .tab.active { background: #1d4ed8; }
+  .section { display: none; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  .section.active { display: block; }
+  .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+  input, select { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; flex: 1; min-width: 160px; }
+  button { padding: 10px 16px; background: #10b981; color: white; border: none; border-radius: 6px; cursor: pointer; }
+  button.delete { background: #ef4444; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  th { background: #f1f5f9; }
+  .search-box { width: 100%; max-width: 400px; margin-bottom: 15px; }
+  .history-item { background: #f8fafc; padding: 12px; margin: 8px 0; border-radius: 8px; border-left: 4px solid #3b82f6; }
+  footer { text-align: center; margin-top: 40px; color: #64748b; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>College Management System</h1>
+<div class="subtitle">Students • Lecturers • Attendance • Marks</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showSection('students', this)">Students</button>
+  <button class="tab" onclick="showSection('lecturers', this)">Lecturers</button>
+  <button class="tab" onclick="showSection('attendance', this)">Attendance</button>
+  <button class="tab" onclick="showSection('marks', this)">Marks</button>
+  <button class="tab" onclick="showSection('history', this)">Attendance History</button>
+</div>
+
+<!-- Students -->
+<div id="students" class="section active">
+  <h2>Students</h2>
+  <input type="text" class="search-box" placeholder="Search students..." oninput="filterStudents(this.value)">
+  <div class="form-row">
+    <input id="sName" placeholder="Student Name">
+    <input id="sContact" placeholder="Contact Number">
+    <input id="sClass" placeholder="Class / Year">
+    <button onclick="addStudent()">Add Student</button>
+  </div>
+  <table id="studentTable"></table>
+</div>
+
+<!-- Lecturers -->
+<div id="lecturers" class="section">
+  <h2>Lecturers</h2>
+  <input type="text" class="search-box" placeholder="Search lecturers..." oninput="filterLecturers(this.value)">
+  <div class="form-row">
+    <input id="lName" placeholder="Lecturer Name">
+    <input id="lSubject" placeholder="Subject">
+    <input id="lContact" placeholder="Contact">
+    <button onclick="addLecturer()">Add Lecturer</button>
+  </div>
+  <table id="lecturerTable"></table>
+</div>
+
+<!-- Attendance -->
+<div id="attendance" class="section">
+  <h2>Mark Attendance</h2>
+  <div class="form-row">
+    <input type="date" id="attDate">
+    <button onclick="loadStudentsForAttendance()">Load Students</button>
+  </div>
+  <div id="attendanceList"></div>
+  <button onclick="saveAttendance()" style="margin-top:15px;">Save Attendance</button>
+</div>
+
+<!-- Marks -->
+<div id="marks" class="section">
+  <h2>Add Marks</h2>
+  <div class="form-row">
+    <select id="markStudent"></select>
+    <input id="markSubject" placeholder="Subject">
+    <input id="markScore" type="number" placeholder="Marks (0-100)">
+    <button onclick="addMark()">Add Marks</button>
+  </div>
+  <table id="marksTable"></table>
+</div>
+
+<!-- History -->
+<div id="history" class="section">
+  <h2>Attendance History</h2>
+  <div id="historyList"></div>
+</div>
+
+<footer>College Management System</footer>
+
+<script>
+let students = JSON.parse(localStorage.getItem('students')) || [];
+let lecturers = JSON.parse(localStorage.getItem('lecturers')) || [];
+let attendance = JSON.parse(localStorage.getItem('attendance')) || {};
+let marks = JSON.parse(localStorage.getItem('marks')) || [];
+
+function showSection(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'marks') updateStudentDropdown();
+  if (id === 'history') renderHistory();
+  renderAll();
+}
+
+function addStudent() {
+  const name = document.getElementById('sName').value.trim();
+  const contact = document.getElementById('sContact').value.trim();
+  const cls = document.getElementById('sClass').value.trim();
+  if (!name) return alert("Please enter student name");
+  students.push({ name, contact, class: cls });
+  saveStudents();
+  clearInputs(['sName','sContact','sClass']);
+  renderStudents();
+}
+
+function addLecturer() {
+  const name = document.getElementById('lName').value.trim();
+  const subject = document.getElementById('lSubject').value.trim();
+  const contact = document.getElementById('lContact').value.trim();
+  if (!name) return alert("Please enter lecturer name");
+  lecturers.push({ name, subject, contact });
+  saveLecturers();
+  clearInputs(['lName','lSubject','lContact']);
+  renderLecturers();
+}
+
+function deleteStudent(i) {
+  if (confirm("Delete this student?")) {
+    students.splice(i, 1);
+    saveStudents();
+    renderStudents();
+  }
+}
+
+function deleteLecturer(i) {
+  if (confirm("Delete this lecturer?")) {
+    lecturers.splice(i, 1);
+    saveLecturers();
+    renderLecturers();
+  }
+}
+
+function renderStudents(filter = '') {
+  const table = document.getElementById('studentTable');
+  table.innerHTML = `<tr><th>Name</th><th>Contact</th><th>Class</th><th>Action</th></tr>`;
+  students.filter(s => s.name.toLowerCase().includes(filter.toLowerCase()))
+    .forEach((s, i) => {
+      table.innerHTML += `<tr>
+        <td>${s.name}</td>
+        <td>${s.contact || '-'}</td>
+        <td>${s.class || '-'}</td>
+        <td><button class="delete" onclick="deleteStudent(${i})">Delete</button></td>
+      </tr>`;
+    });
+}
+
+function renderLecturers(filter = '') {
+  const table = document.getElementById('lecturerTable');
+  table.innerHTML = `<tr><th>Name</th><th>Subject</th><th>Contact</th><th>Action</th></tr>`;
+  lecturers.filter(l => l.name.toLowerCase().includes(filter.toLowerCase()))
+    .forEach((l, i) => {
+      table.innerHTML += `<tr>
+        <td>${l.name}</td>
+        <td>${l.subject || '-'}</td>
+        <td>${l.contact || '-'}</td>
+        <td><button class="delete" onclick="deleteLecturer(${i})">Delete</button></td>
+      </tr>`;
+    });
+}
+
+function filterStudents(val) { renderStudents(val); }
+function filterLecturers(val) { renderLecturers(val); }
+
+function loadStudentsForAttendance() {
+  const list = document.getElementById('attendanceList');
+  if (students.length === 0) {
+    list.innerHTML = "<p>No students added yet.</p>";
+    return;
+  }
+  list.innerHTML = students.map((s, i) => `
+    <div style="margin:8px 0;">
+      <label><input type="checkbox" id="att${i}" checked> \( {s.name} ( \){s.class || 'N/A'})</label>
+    </div>`).join('');
+}
+
+function saveAttendance() {
+  const date = document.getElementById('attDate').value;
+  if (!date) return alert("Please select a date");
+  const records = students.map((s, i) => ({
+    name: s.name,
+    present: document.getElementById(`att${i}`).checked
+  }));
+  attendance[date] = records;
+  localStorage.setItem('attendance', JSON.stringify(attendance));
+  alert("Attendance saved for " + date);
+}
+
+function renderHistory() {
+  const container = document.getElementById('historyList');
+  const dates = Object.keys(attendance).sort().reverse();
+  if (dates.length === 0) {
+    container.innerHTML = "<p>No attendance records yet.</p>";
+    return;
+  }
+  container.innerHTML = dates.map(date => {
+    const records = attendance[date];
+    const present = records.filter(r => r.present).length;
+    return `<div class="history-item"><strong>${date}</strong> — \( {present}/ \){records.length} Present</div>`;
+  }).join('');
+}
+
+function updateStudentDropdown() {
+  const select = document.getElementById('markStudent');
+  select.innerHTML = students.map((s, i) => `<option value="\( {i}"> \){s.name}</option>`).join('');
+  if (students.length === 0) select.innerHTML = '<option>No students</option>';
+}
+
+function addMark() {
+  if (students.length === 0) return alert("Add students first");
+  const studentIndex = document.getElementById('markStudent').value;
+  const subject = document.getElementById('markSubject').value.trim();
+  const score = document.getElementById('markScore').value;
+  if (!subject || score === '') return alert("Enter subject and marks");
+  marks.push({
+    student: students[studentIndex].name,
+    subject,
+    score: Number(score)
+  });
+  localStorage.setItem('marks', JSON.stringify(marks));
+  clearInputs(['markSubject','markScore']);
+  renderMarks();
+}
+
+function renderMarks() {
+  const table = document.getElementById('marksTable');
+  table.innerHTML = `<tr><th>Student</th><th>Subject</th><th>Marks</th><th>Action</th></tr>`;
+  marks.forEach((m, i) => {
+    table.innerHTML += `<tr>
+      <td>${m.student}</td>
+      <td>${m.subject}</td>
+      <td>${m.score}</td>
+      <td><button class="delete" onclick="deleteMark(${i})">Delete</button></td>
+    </tr>`;
+  });
+}
+
+function deleteMark(i) {
+  if (confirm("Delete this mark?")) {
+    marks.splice(i, 1);
+    localStorage.setItem('marks', JSON.stringify(marks));
+    renderMarks();
+  }
+}
+
+function saveStudents() { localStorage.setItem('students', JSON.stringify(students)); }
+function saveLecturers() { localStorage.setItem('lecturers', JSON.stringify(lecturers)); }
+function clearInputs(ids) { ids.forEach(id => document.getElementById(id).value = ''); }
+function renderAll() {
+  renderStudents();
+  renderLecturers();
+  renderMarks();
+}
+
+renderAll();
+</script>
+</body>
+</html>
+
+
+# College Management System
+
+A simple web app to manage students, lecturers, attendance, and marks.
+
+### Features
+- Manage Students (Add / View / Delete)
+- Manage Lecturers (Add / View / Delete)
+- Mark Daily Attendance
+- View Attendance History
+- Add and View Student Marks
+- Search functionality
+- Data saved automatically in browser
+
+### How to Run
+1. Open `index.html` in any web browser
+
+### Tech
+- Pure HTML + CSS + JavaScript
+- No installation required
